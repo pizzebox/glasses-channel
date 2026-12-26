@@ -45,7 +45,7 @@ final class Settings: ObservableObject {
         sendPhoto = defaults.object(forKey: "sendPhoto") as? Bool ?? true
         continuousListening = defaults.bool(forKey: "continuousListening")
         handsFree = defaults.bool(forKey: "handsFree")
-        language = defaults.string(forKey: "language") ?? "fr-CA"
+        language = defaults.string(forKey: "language") ?? "en-US"
         voiceID = defaults.string(forKey: "voiceID") ?? ""
         source = PhotoSource(rawValue: defaults.string(forKey: "source") ?? "") ?? .glasses
     }
@@ -82,7 +82,7 @@ final class Settings: ObservableObject {
 enum Brain: String, CaseIterable, Identifiable {
     case computer, api
     var id: String { rawValue }
-    var label: String { self == .computer ? "Mon ordinateur" : "Clé API (sans ordinateur)" }
+    var label: String { self == .computer ? "My computer" : "API key (no computer)" }
 }
 
 enum PhotoSource: String, CaseIterable, Identifiable {
@@ -90,9 +90,9 @@ enum PhotoSource: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .glasses: return "Lunettes"
-        case .phone: return "Téléphone"
-        case .none: return "Aucune"
+        case .glasses: return "Glasses"
+        case .phone: return "Phone"
+        case .none: return "None"
         }
     }
 }

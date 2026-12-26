@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 /// Ties it together: listen → photo → send to the PC → speak the reply. Also answers
-/// Claude Code's permission prompts by voice ("oui" / "non") or with buttons.
+/// Claude Code's permission prompts by voice ("yes" / "no") or with buttons.
 @MainActor
 final class Assistant: ObservableObject {
     enum Phase: Equatable {
@@ -34,6 +34,9 @@ final class Assistant: ObservableObject {
     private let listener: SpeechListener
     private let speaker: Speaker
     private var toSpeak: [String] = []
+    /// Queued speech is matched on these, to drop a permission question that was answered.
+    private static let permissionPrompt = "Claude is asking for permission"
+    private static let notUnderstood = "I didn't catch that"
     private var permissionTries = 0
     private var audioRelease: Task<Void, Never>?
     private var speechTurn = 0
@@ -63,7 +66,7 @@ final class Assistant: ObservableObject {
         phoneCamera = PhoneCamera()
         listener = SpeechListener()
         speaker = Speaker()
-        if let configureError { banner = "Le kit Meta n'a pas démarré : \(configureError)" }
+        if let configureError { banner = "Meta's toolkit did not start: \(configureError)" }
 
         // Views observe this object only; forward changes from the parts.
         for publisher in [settings.objectWillChange.eraseToAnyPublisher(),
@@ -101,7 +104,7 @@ final class Assistant: ObservableObject {
             if settings.handsFree {
                 guard await glasses.allowMicrophone() else {
                     settings.handsFree = false
-                    banner = "Micro des lunettes refusé dans Meta AI."
+                    banner = "Glasses microphone access was denied in Meta AI."
                     return
                 }
                 glasses.startHearing()
@@ -154,14 +157,14 @@ final class Assistant: ObservableObject {
 
     func pair(with url: URL) {
         guard let result = Pairing.parse(url) else {
-            banner = "Ce code QR de jumelage n'est pas valide. Relance `npm run pair` sur le PC."
+            banner = "That pairing QR code is not valid. Run `npm run pair` again on the PC."
             return
         }
         settings.serverURL = result.serverURL
         settings.token = result.token
         settings.brain = .computer
         connect()
-        banner = "Jumelé avec l'ordinateur."
+        banner = "Paired with your computer."
     }
 
     func becameActive() {
@@ -179,7 +182,7 @@ final class Assistant: ObservableObject {
             glasses.stopCamera()
             Task {
                 let started = await phoneCamera.start()
-                if !started { banner = "Accès à la caméra du téléphone refusé." }
+                if !started { banner = "Phone camera access was denied." }
             }
         case .none:
             glasses.stopCamera()
@@ -267,7 +270,7 @@ final class Assistant: ObservableObject {
             phase = .waiting
         } catch {
             phase = .idle
-            say("Je ne suis pas connecté à ton ordinateur.")
+            say("I'm not connected to your computer.")
         }
     }
 
@@ -283,7 +286,7 @@ final class Assistant: ObservableObject {
             } catch let error as ClaudeAPI.Failure {
                 answer = error.localizedDescription
             } catch {
-                answer = "Je n'arrive pas à joindre Claude. Vérifie ta connexion Internet."
+                answer = "I can't reach Claude. Check your internet connection."
             }
             handle(ServerMessage(type: "reply", text: answer, reply_to: id))
         }
@@ -306,13 +309,13 @@ final class Assistant: ObservableObject {
         case "permission_request":
             pendingPermission = m
             permissionTries = 0
-            let what = m.description ?? m.tool_name ?? "une action"
-            say("Claude demande la permission : \(what). Oui ou non ?", listenAfter: true)
+            let what = m.description ?? m.tool_name ?? "an action"
+            say("\(Self.permissionPrompt): \(what). Yes or no?", listenAfter: true)
         case "permission_done", "permission_closed":
             // Answered here, or at the computer: stop asking.
             guard pendingPermission?.request_id == m.request_id else { return }
             pendingPermission = nil
-            toSpeak.removeAll { $0.hasPrefix("Claude demande la permission") || $0.hasPrefix("Je n'ai pas compris") }
+            toSpeak.removeAll { $0.hasPrefix(Self.permissionPrompt) || $0.hasPrefix(Self.notUnderstood) }
             if phase == .listening {
                 listener.stop(deliver: false)
                 phase = .idle
@@ -334,9 +337,9 @@ final class Assistant: ObservableObject {
         Task {
             do {
                 try await channel.send(OutgoingPermission(request_id: id, behavior: allow ? "allow" : "deny"))
-                say(allow ? "D'accord." : "Refusé.")
+                say(allow ? "Okay." : "Denied.")
             } catch {
-                say("Je n'ai pas pu répondre, réponds sur l'ordinateur.")
+                say("I couldn't send your answer. Please answer on the computer.")
             }
         }
     }
@@ -348,9 +351,9 @@ final class Assistant: ObservableObject {
         case .none:
             permissionTries += 1
             if permissionTries < 2 {
-                say("Je n'ai pas compris. Oui ou non ?", listenAfter: true)
+                say("\(Self.notUnderstood). Yes or no?", listenAfter: true)
             } else {
-                say("Je laisse la question ouverte. Réponds dans l'appli ou sur l'ordinateur.")
+                say("I'll leave the question open. Answer in the app or on the computer.")
             }
         }
     }
@@ -360,8 +363,10 @@ final class Assistant: ObservableObject {
             .components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'-")).inverted)
             .filter { !$0.isEmpty })
         // Dictation may write "d’accord" with a curly apostrophe: it then splits into "d" + "accord".
-        let no: Set<String> = ["non", "no", "nope", "refuse", "refuser", "annule", "annuler", "stop"]
-        let yes: Set<String> = ["oui", "ouais", "yes", "ok", "okay", "d'accord", "accord", "vas-y", "go", "accepte", "autorise", "certain"]
+        let no: Set<String> = ["non", "no", "nope", "refuse", "refuser", "annule", "annuler", "stop",
+                               "deny", "denied", "cancel", "not", "never", "don't", "dont", "don"]
+        let yes: Set<String> = ["oui", "ouais", "yes", "ok", "okay", "d'accord", "accord", "vas-y", "go", "accepte", "autorise", "certain",
+                                "yeah", "yep", "sure", "approve", "approved", "allow"]
         if !words.isDisjoint(with: no) { return false }
         if !words.isDisjoint(with: yes) { return true }
         return nil
@@ -396,12 +401,10 @@ final class Assistant: ObservableObject {
         }
     }
 
-    /// The "Écouter" button in Settings.
+    /// The "Hear the voice" button in Settings.
     func sampleVoice() {
         guard phase == .idle else { return }
-        say(settings.language.hasPrefix("en")
-            ? "Hi, this is Claude. This is how I sound in your glasses."
-            : "Salut, c'est Claude. Voici ma voix dans tes lunettes.")
+        say("Hi, this is Claude. This is how I sound in your glasses.")
     }
 
     private func speakQueued() {
@@ -412,15 +415,15 @@ final class Assistant: ObservableObject {
 
     // MARK: Siri
 
-    /// A question asked through Siri ("Dis Siri, …", phone in the pocket): same path as the
+    /// A question asked through Siri ("Hey Siri, …", phone in the pocket): same path as the
     /// button, but the reply goes back to Siri, which says it, instead of the app's voice.
     func askFromSiri(_ question: String) async -> String {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return "Je n'ai pas entendu de question." }
-        guard settings.isReady else { return "Termine d'abord les réglages de l'appli." }
+        guard !text.isEmpty else { return "I didn't hear a question." }
+        guard settings.isReady else { return "Finish setting up the app first." }
         glasses.wake()
         guard await connectedSoon() else {
-            return "Je n'arrive pas à joindre ton ordinateur. Vérifie que Claude Code est ouvert avec le channel."
+            return "I can't reach your computer. Check that Claude Code is running with the glasses channel."
         }
         // "s" tells Claude (see server instructions) to answer in one go, without an interim reply.
         let id = "s\(Int(Date().timeIntervalSince1970 * 1000))"
@@ -434,7 +437,7 @@ final class Assistant: ObservableObject {
         do {
             try await send(id: id, text: text, photo: photo, device: "glasses")
         } catch {
-            return "Je n'ai pas pu envoyer ta question à l'ordinateur."
+            return "I couldn't send your question to the computer."
         }
         let reply = await withCheckedContinuation { continuation in
             siriWaiters[id] = continuation
@@ -442,17 +445,17 @@ final class Assistant: ObservableObject {
                 Task { @MainActor in self?.finishSiri(id, nil) }
             }
         }
-        return reply ?? "Claude travaille encore. Sa réponse sera dans l'appli."
+        return reply ?? "Claude is still working. The answer will be in the app."
     }
 
-    /// "Réveiller Claude" (Siri, the Action button, a double tap on the phone's back).
+    /// "Wake Claude" (Siri, the Action button, a double tap on the phone's back).
     func wakeFromSiri() async -> String {
-        guard settings.handsFree else { return "Active d'abord le mode mains libres dans l'appli." }
+        guard settings.handsFree else { return "Turn on hands-free mode in the app first." }
         glasses.wake()
         for _ in 0..<60 where !glasses.isHearing {
             try? await Task.sleep(nanoseconds: 250_000_000)
         }
-        return glasses.isHearing ? "Claude t'écoute." : "Je n'arrive pas à joindre tes lunettes."
+        return glasses.isHearing ? "Claude is listening." : "I can't reach your glasses."
     }
 
     private func finishSiri(_ id: String, _ text: String?) {

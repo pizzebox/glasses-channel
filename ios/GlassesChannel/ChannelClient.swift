@@ -36,7 +36,7 @@ struct ServerMessage: Decodable, Equatable {
 
 enum ChannelError: LocalizedError {
     case notConnected
-    var errorDescription: String? { "Pas connecté à l'ordinateur" }
+    var errorDescription: String? { "Not connected to the computer" }
 }
 
 /// One WebSocket to the PC, through Tailscale. Reconnects on its own while wanted.
@@ -46,9 +46,9 @@ final class ChannelClient: ObservableObject {
         case off, connecting, connected, failed(String)
         var label: String {
             switch self {
-            case .off: return "Déconnecté"
-            case .connecting: return "Connexion…"
-            case .connected: return "Connecté"
+            case .off: return "Disconnected"
+            case .connecting: return "Connecting…"
+            case .connected: return "Connected"
             case .failed(let why): return why
             }
         }
@@ -147,13 +147,13 @@ final class ChannelClient: ObservableObject {
         if let http = t.response as? HTTPURLResponse {
             switch http.statusCode {
             case 401:
-                reason = "Jeton refusé par l'ordinateur"
+                reason = "The computer refused the token"
                 retry = false
             case 403:
-                reason = "Compte Tailscale refusé par l'ordinateur"
+                reason = "The computer refused this Tailscale account"
                 retry = false
             case 502, 503, 504:
-                reason = "L'ordinateur répond, mais Claude Code n'a pas le channel ouvert"
+                reason = "The computer answers, but Claude Code does not have the channel open"
             default:
                 break
             }

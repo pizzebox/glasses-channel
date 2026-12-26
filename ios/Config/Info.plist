@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>fr</string>
+	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>Glasses Channel</string>
 	<key>CFBundleExecutable</key>
@@ -66,21 +66,21 @@
 		<string>com.meta.ar.wearable</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Pour se connecter à tes lunettes Meta.</string>
+	<string>To connect to your Meta glasses.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Pour se connecter à tes lunettes Meta.</string>
+	<string>To connect to your Meta glasses.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Pour recevoir la vidéo des lunettes par leur Wi-Fi.</string>
+	<string>To receive video from the glasses over their Wi-Fi.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_bonjour._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Pour prendre une photo avec le téléphone quand les lunettes ne sont pas utilisées.</string>
+	<string>To take a photo with the phone when the glasses are not in use.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Pour entendre tes questions.</string>
+	<string>To hear your questions.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Pour transformer ta voix en texte avant de l'envoyer à ton ordinateur.</string>
+	<string>To turn your voice into text before sending it to your computer.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

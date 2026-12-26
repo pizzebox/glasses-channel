@@ -17,6 +17,27 @@ final class LogicTests: XCTestCase {
         XCTAssertNil(Assistant.yesOrNo("ouin")) // a word containing "oui" is not "oui"
     }
 
+    func testYesOrNoUnderstandsEnglish() {
+        for text in ["Yes", "Yeah.", "yep", "Sure", "approve", "allow it", "Okay, go"] {
+            XCTAssertEqual(Assistant.yesOrNo(text), true, text)
+        }
+        for text in ["No", "nope", "deny", "Cancel that", "yeah, no", "sure... no, cancel", "don't allow it", "don’t allow it", "do not approve"] {
+            XCTAssertEqual(Assistant.yesOrNo(text), false, text) // any "no" wins
+        }
+        XCTAssertNil(Assistant.yesOrNo("maybe"))
+        XCTAssertNil(Assistant.yesOrNo("I know")) // a word containing "no" is not "no"
+    }
+
+    func testEnglishPhotoWords() {
+        for text in ["Look, what is this?", "describe the room", "what's in front of me?", "what am I looking at?", "what color is it?",
+                     "identify that plant", "what kind of bird is that?", "what are these?", "What are those?"] {
+            XCTAssertTrue(WakeWord.wantsPhoto(text), text)
+        }
+        for text in ["what time is it in Tokyo?", "what changed most recently in my project?", "make a file that says hello", "tell me a joke"] {
+            XCTAssertFalse(WakeWord.wantsPhoto(text), text)
+        }
+    }
+
     func testWakeWordFindsWhatIsForClaude() {
         XCTAssertEqual(WakeWord.question(in: "Claude, quelle heure est-il ?"), "quelle heure est-il ?")
         XCTAssertEqual(WakeWord.question(in: "Hé Claude regarde ça"), "regarde ça")

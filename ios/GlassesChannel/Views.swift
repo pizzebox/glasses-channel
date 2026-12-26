@@ -27,7 +27,7 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "gearshape")
                 }
-                .accessibilityLabel("Réglages")
+                .accessibilityLabel("Settings")
             }
             .sheet(isPresented: $showSettings, onDismiss: { assistant.connect() }) {
                 SettingsView(assistant: assistant, settings: assistant.settings,
@@ -46,14 +46,14 @@ private struct StatusBar: View {
     var body: some View {
         HStack {
             if assistant.settings.brain == .api {
-                Label(assistant.settings.isReady ? "Clé API" : "Clé API manquante", systemImage: "cloud")
+                Label(assistant.settings.isReady ? "API key" : "API key missing", systemImage: "cloud")
                     .foregroundStyle(assistant.settings.isReady ? Color.green : Color.orange)
             } else {
                 Label(assistant.channel.status.label, systemImage: "desktopcomputer")
                     .foregroundStyle(assistant.channel.status == .connected ? Color.green : Color.orange)
             }
             Spacer()
-            Label(assistant.glasses.isHearing ? "Dis « Claude »" : assistant.glasses.isStandby ? "Claude en veille" : assistant.glasses.isStreaming ? "Lunettes en direct" : assistant.glasses.registrationLabel,
+            Label(assistant.glasses.isHearing ? "Say \"Claude\"" : assistant.glasses.isStandby ? "Claude on standby" : assistant.glasses.isStreaming ? "Glasses live" : assistant.glasses.registrationLabel,
                   systemImage: "eyeglasses")
                 .foregroundStyle(assistant.glasses.isHearing || assistant.glasses.isStreaming ? Color.green : Color.secondary)
         }
@@ -96,9 +96,9 @@ private struct CameraPreview: View {
 
     private var placeholder: String {
         switch assistant.settings.source {
-        case .glasses: return "Caméra des lunettes : \(assistant.glasses.streamState)"
-        case .phone: return "Caméra du téléphone : une photo est prise à chaque question"
-        case .none: return "Pas de photo"
+        case .glasses: return "Glasses camera: \(assistant.glasses.streamState)"
+        case .phone: return "Phone camera: a photo is taken with each question"
+        case .none: return "No photo"
         }
     }
 }
@@ -138,15 +138,15 @@ private struct PermissionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Claude demande la permission").font(.headline)
+            Text("Claude is asking for permission").font(.headline)
             Text("\(request.tool_name ?? "") — \(request.description ?? "")").font(.subheadline)
             if let preview = request.input_preview, !preview.isEmpty {
                 Text(preview).font(.caption.monospaced()).lineLimit(4).foregroundStyle(.secondary)
             }
             HStack {
-                Button("Refuser", role: .destructive) { answer(false) }.buttonStyle(.bordered)
+                Button("Deny", role: .destructive) { answer(false) }.buttonStyle(.bordered)
                 Spacer()
-                Button("Autoriser") { answer(true) }.buttonStyle(.borderedProminent)
+                Button("Allow") { answer(true) }.buttonStyle(.borderedProminent)
             }
         }
         .padding(12)
@@ -170,11 +170,11 @@ private struct TalkButton: View {
 
     private var title: String {
         switch phase {
-        case .idle: return "Parler"
-        case .listening: return "J'écoute… (toucher pour envoyer)"
-        case .sending: return "Envoi…"
-        case .waiting: return "Claude réfléchit…"
-        case .speaking: return "Couper et parler"
+        case .idle: return "Talk"
+        case .listening: return "Listening… (tap to send)"
+        case .sending: return "Sending…"
+        case .waiting: return "Claude is thinking…"
+        case .speaking: return "Interrupt and talk"
         }
     }
 
@@ -199,67 +199,67 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Claude répond avec", selection: $settings.brain) {
+                    Picker("Claude answers with", selection: $settings.brain) {
                         ForEach(Brain.allCases) { Text($0.label).tag($0) }
                     }
                     .onChange(of: settings.brain) { _, _ in assistant.connect() }
                     if settings.brain == .api {
-                        SecureField("Clé API (sk-ant-…)", text: $settings.apiKey)
+                        SecureField("API key (sk-ant-…)", text: $settings.apiKey)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        Picker("Modèle", selection: $settings.model) {
+                        Picker("Model", selection: $settings.model) {
                             ForEach(ClaudeAPI.Model.allCases) { Text($0.label).tag($0) }
                         }
-                        Link("Créer une clé", destination: URL(string: "https://platform.claude.com/settings/keys")!)
+                        Link("Create a key", destination: URL(string: "https://platform.claude.com/settings/keys")!)
                     }
                 } header: {
                     Text("Claude")
                 } footer: {
                     if settings.brain == .api {
-                        Text("Chaque question est payée avec le crédit de la clé, à part de l'abonnement. La clé reste dans le trousseau de cet iPhone et n'est envoyée qu'à Anthropic.")
+                        Text("Each question is paid for with the key's credit, separately from your subscription. The key stays in this iPhone's Keychain and is only sent to Anthropic.")
                     }
                 }
 
                 if settings.brain == .computer {
                     Section {
-                        TextField("wss://ton-pc.ton-reseau.ts.net/ws", text: $settings.serverURL)
+                        TextField("wss://your-pc.your-tailnet.ts.net/ws", text: $settings.serverURL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
-                        SecureField("Jeton", text: $settings.token)
+                        SecureField("Token", text: $settings.token)
                         HStack {
                             Text(channel.status.label).font(.footnote).foregroundStyle(.secondary)
                             Spacer()
-                            Button("Se connecter") { assistant.connect() }.disabled(!settings.isComplete)
+                            Button("Connect") { assistant.connect() }.disabled(!settings.isComplete)
                         }
                     } header: {
-                        Text("Ordinateur")
+                        Text("Computer")
                     } footer: {
-                        Text("Sur le PC : `npm run pair` dans le dossier server affiche un code QR. Scanne-le avec l'appareil photo de l'iPhone : l'appli remplit ces deux champs. Tailscale doit être connecté sur ce téléphone.")
+                        Text("On the PC, `npm run pair` in the server folder shows a QR code. Scan it with the iPhone camera and the app fills in both fields. Tailscale must be connected on this phone.")
                     }
                 }
 
-                Section("Lunettes") {
-                    LabeledContent("État", value: glasses.registrationLabel)
-                    LabeledContent("Caméra", value: glasses.streamState)
+                Section("Glasses") {
+                    LabeledContent("Status", value: glasses.registrationLabel)
+                    LabeledContent("Camera", value: glasses.streamState)
                     if glasses.registration != .registered {
-                        Button("Relier les lunettes (ouvre Meta AI)") { glasses.register() }
+                        Button("Link the glasses (opens Meta AI)") { glasses.register() }
                             .disabled(!glasses.available)
                     } else {
                         if !glasses.cameraGranted {
-                            Button("Autoriser la caméra (ouvre Meta AI)") { glasses.requestCameraPermission() }
+                            Button("Allow the camera (opens Meta AI)") { glasses.requestCameraPermission() }
                         }
-                        Toggle("Répondre à « Claude » (mains libres)", isOn: $settings.handsFree)
+                        Toggle("Answer to \"Claude\" (hands-free)", isOn: $settings.handsFree)
                             .onChange(of: settings.handsFree) { _, _ in assistant.applyHandsFree() }
                         if settings.handsFree {
-                            Picker("Veille sans question", selection: $settings.standbyMinutes) {
+                            Picker("Standby after no questions", selection: $settings.standbyMinutes) {
                                 ForEach([5, 15, 30, 60], id: \.self) { Text("\($0) min").tag($0) }
-                                Text("Jamais").tag(0)
+                                Text("Never").tag(0)
                             }
                         } else {
-                            Button("Démarrer la caméra des lunettes") { glasses.startCamera() }
+                            Button("Start the glasses camera") { glasses.startCamera() }
                         }
-                        Button("Délier les lunettes", role: .destructive) { glasses.unregister() }
+                        Button("Unlink the glasses", role: .destructive) { glasses.unregister() }
                     }
                 }
 
@@ -268,55 +268,55 @@ struct SettingsView: View {
                         ForEach(PhotoSource.allCases) { Text($0.label).tag($0) }
                     }
                     .onChange(of: settings.source) { _, _ in assistant.applySource() }
-                    Toggle("Joindre une photo à chaque question", isOn: $settings.sendPhoto)
+                    Toggle("Attach a photo to questions", isOn: $settings.sendPhoto)
                 }
 
                 Section {
-                    Picker("Langue", selection: $settings.language) {
+                    Picker("Language", selection: $settings.language) {
                         ForEach(Settings.languages) { Text($0.name).tag($0.id) }
                     }
-                    Picker("Voix de Claude", selection: $settings.voiceID) {
-                        Text("Automatique (la meilleure)").tag("")
+                    Picker("Claude's voice", selection: $settings.voiceID) {
+                        Text("Automatic (best available)").tag("")
                         ForEach(Speaker.voices(for: settings.language), id: \.identifier) { voice in
                             Text("\(voice.name) (\(Speaker.qualityLabel(voice)))").tag(voice.identifier)
                         }
                     }
-                    Button("Écouter la voix") { assistant.sampleVoice() }
-                    Toggle("Écoute continue après chaque réponse", isOn: $settings.continuousListening)
+                    Button("Hear the voice") { assistant.sampleVoice() }
+                    Toggle("Keep listening after each answer", isOn: $settings.continuousListening)
                 } header: {
-                    Text("Voix")
+                    Text("Voice")
                 } footer: {
-                    Text("Pour une voix plus naturelle : Réglages de l'iPhone → Accessibilité → Contenu énoncé → Voix → Français (Canada), puis télécharge une voix « améliorée » ou « premium ». Elle apparaîtra ici.")
+                    Text("For a more natural voice: iPhone Settings → Accessibility → Spoken Content → Voices → English, then download an Enhanced or Premium voice. It will appear here.")
                 }
 
                 Section {
                     LabeledContent("Session", value: glasses.sessionState)
-                    LabeledContent("Écoute", value: glasses.hearingState)
-                    LabeledContent("Batterie des lunettes", value: glasses.battery)
-                    LabeledContent("Son de maintien", value: AudioSession.needsSilence ? "oui" : "non")
-                    LabeledContent("Langue des lunettes", value: glasses.hearingLanguage)
-                    LabeledContent("Entendu", value: glasses.lastHeard)
-                    LabeledContent("Vidéo", value: glasses.streamState)
-                    LabeledContent("Wi-Fi des lunettes", value: glasses.wifiVideoUnavailable ? "indisponible" : "pas de problème vu")
-                    LabeledContent("Photo seule", value: glasses.stillState)
-                    LabeledContent("Dernière photo", value: glasses.lastPhotoRoute)
-                    LabeledContent("Caméra autorisée", value: glasses.cameraGranted ? "oui" : "non")
-                    LabeledContent("Lunettes vues", value: "\(glasses.deviceCount)")
+                    LabeledContent("Listening", value: glasses.hearingState)
+                    LabeledContent("Glasses battery", value: glasses.battery)
+                    LabeledContent("Keep-alive sound", value: AudioSession.needsSilence ? "yes" : "no")
+                    LabeledContent("Glasses language", value: glasses.hearingLanguage)
+                    LabeledContent("Heard", value: glasses.lastHeard)
+                    LabeledContent("Video", value: glasses.streamState)
+                    LabeledContent("Glasses Wi-Fi", value: glasses.wifiVideoUnavailable ? "unavailable" : "no problem seen")
+                    LabeledContent("Still photo", value: glasses.stillState)
+                    LabeledContent("Last photo", value: glasses.lastPhotoRoute)
+                    LabeledContent("Camera allowed", value: glasses.cameraGranted ? "yes" : "no")
+                    LabeledContent("Glasses seen", value: "\(glasses.deviceCount)")
                     if let error = glasses.lastError {
                         Text(error).font(.footnote).foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("Diagnostic")
+                    Text("Diagnostics")
                 } footer: {
-                    Text("Fais une capture d'écran de cette section pendant les essais.")
+                    Text("Take a screenshot of this section while testing.")
                 }
 
                 Section {
                     LabeledContent("Version", value: Settings.buildDescription)
-                    Link("Code source", destination: URL(string: "https://github.com/n1motv/glasses-channel")!)
+                    Link("Source code", destination: URL(string: "https://github.com/n1motv/glasses-channel")!)
                 }
             }
-            .navigationTitle("Réglages")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Button("OK") { dismiss() }

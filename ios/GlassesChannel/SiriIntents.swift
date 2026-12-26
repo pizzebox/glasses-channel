@@ -1,15 +1,15 @@
 import AppIntents
 
-/// "Dis Siri, demande à Glasses Channel" (or a Shortcut the user names "Claude"): Siri asks
+/// "Hey Siri, ask Glasses Channel" (or a Shortcut the user names "Claude"): Siri asks
 /// for the question through the glasses, the app sends it to the PC with a glasses photo, and
 /// Siri says Claude's reply. Works with the phone locked in a pocket.
 struct AskClaudeIntent: AppIntent {
-    static let title: LocalizedStringResource = "Demander à Claude"
-    static let description = IntentDescription("Pose une question à Claude Code sur ton ordinateur, avec une photo prise par les lunettes.")
+    static let title: LocalizedStringResource = "Ask Claude"
+    static let description = IntentDescription("Ask Claude Code on your computer a question, with a photo taken by the glasses.")
     static let openAppWhenRun = false
     static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
-    @Parameter(title: "Question", requestValueDialog: IntentDialog("Quelle est ta question ?"))
+    @Parameter(title: "Question", requestValueDialog: IntentDialog("What's your question?"))
     var question: String
 
     @MainActor
@@ -21,8 +21,8 @@ struct AskClaudeIntent: AppIntent {
 
 /// Hands-free listening goes to sleep to save the glasses' battery; this starts it again.
 struct WakeClaudeIntent: AppIntent {
-    static let title: LocalizedStringResource = "Réveiller Claude"
-    static let description = IntentDescription("Relance l'écoute mains libres des lunettes après une mise en veille.")
+    static let title: LocalizedStringResource = "Wake Claude"
+    static let description = IntentDescription("Starts hands-free listening on the glasses again after standby.")
     static let openAppWhenRun = false
     static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
@@ -37,16 +37,16 @@ struct GlassesShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: AskClaudeIntent(),
             phrases: [
-                "Demande à \(.applicationName)",
-                "Pose une question à \(.applicationName)",
+                "Ask \(.applicationName)",
+                "Ask \(.applicationName) a question",
             ],
-            shortTitle: "Demander à Claude",
+            shortTitle: "Ask Claude",
             systemImageName: "eyeglasses"
         )
         AppShortcut(
             intent: WakeClaudeIntent(),
-            phrases: ["Réveille \(.applicationName)"],
-            shortTitle: "Réveiller Claude",
+            phrases: ["Wake \(.applicationName)"],
+            shortTitle: "Wake Claude",
             systemImageName: "ear"
         )
     }

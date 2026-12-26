@@ -34,7 +34,9 @@ enum WakeWord {
         let text = " " + question.split { !$0.isLetter }.map { plain(String($0)) }.joined(separator: " ") + " "
         return [" regarde", " vois ", " voit ", " voir ", " devant ", " lis ", " lire ", " photo", " image ", " decri",
                 " ecrit ", " tradui", " couleur", " quoi ca ", " que c est ", " look", " see ", " read ", " what s this ",
-                " what is this ", " what s that ", " what is that ", " translate "].contains { text.contains($0) }
+                " what is this ", " what s that ", " what is that ", " translate ",
+                " describe", " in front of ", " color", " colour", " identify", " what kind ", " what are these ",
+                " what are those "].contains { text.contains($0) }
     }
 
     /// True when the glasses' microphone picked up Claude's own voice. Short phrases never

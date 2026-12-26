@@ -11,14 +11,14 @@ final class Glasses: ObservableObject {
     @Published private(set) var registration: RegistrationState = .unavailable
     @Published private(set) var deviceCount = 0
     @Published private(set) var cameraGranted = false
-    @Published private(set) var sessionState = "arrêtée"
-    @Published private(set) var streamState = "arrêtée"
+    @Published private(set) var sessionState = "stopped"
+    @Published private(set) var streamState = "stopped"
     @Published private(set) var isStreaming = false
     @Published private(set) var preview: UIImage?
     /// Set when the video stream fails for lack of the glasses' Wi-Fi (e.g. a free Apple ID
     /// cannot get the Hotspot capability). Photos then go through the standalone Photo path.
     @Published private(set) var wifiVideoUnavailable = false
-    @Published private(set) var stillState = "arrêtée"
+    @Published private(set) var stillState = "stopped"
     @Published var lastError: String?
 
     /// False when Wearables.configure() failed; nothing else here is usable then.
@@ -60,12 +60,12 @@ final class Glasses: ObservableObject {
     }
 
     var registrationLabel: String {
-        guard available else { return "Kit Meta indisponible" }
+        guard available else { return "Meta toolkit unavailable" }
         switch registration {
-        case .registered: return "Reliée à Meta AI"
-        case .registering: return "Enregistrement…"
-        case .available: return "Pas encore reliée"
-        case .unavailable: return "Meta AI introuvable"
+        case .registered: return "Linked to Meta AI"
+        case .registering: return "Linking…"
+        case .available: return "Not linked yet"
+        case .unavailable: return "Meta AI not found"
         }
     }
 
@@ -131,7 +131,7 @@ final class Glasses: ObservableObject {
 
     // MARK: Hands-free: the glasses transcribe what they hear, all the time
 
-    @Published private(set) var hearingState = "arrêtée"
+    @Published private(set) var hearingState = "stopped"
     /// Language the glasses transcribe in. It is set on the glasses; an app cannot choose it.
     @Published private(set) var hearingLanguage = "—"
     @Published private(set) var lastHeard = "—"
@@ -173,7 +173,7 @@ final class Glasses: ObservableObject {
         if batteryStart == nil || level > batteryStart!.level { batteryStart = (Date(), level) }
         let start = batteryStart!
         let hours = Date().timeIntervalSince(start.at) / 3600
-        let text = hours < 0.15 ? "\(level) %" : "\(level) % (\(Int((Double(start.level - level) / hours).rounded())) % par heure)"
+        let text = hours < 0.15 ? "\(level)%" : "\(level)% (\(Int((Double(start.level - level) / hours).rounded()))% per hour)"
         if battery != text { battery = text }
     }
 
@@ -210,7 +210,7 @@ final class Glasses: ObservableObject {
         hearingTask?.cancel()
         hearingTask = nil
         stopCamera()
-        hearingState = "arrêtée"
+        hearingState = "stopped"
     }
 
     /// Every two seconds: move one step closer to "listening". Folding the glasses, a tap on
@@ -220,7 +220,7 @@ final class Glasses: ObservableObject {
         let device = selector?.activeDevice.flatMap { Wearables.shared.deviceForIdentifier($0) }
         measureBattery(device)
         if isTakenOff(device) {
-            rest("lunettes retirées")
+            rest("glasses off")
             takenOff = true
             return
         }
@@ -230,16 +230,16 @@ final class Glasses: ObservableObject {
         }
         if !isStandby, standbyMinutes > 0, now.timeIntervalSince(lastUsedAt) > Double(standbyMinutes) * 60 {
             isStandby = true
-            rest("en veille")
+            rest("on standby")
             onStandby?()
         }
         if isStandby {
-            rest("en veille")
+            rest("on standby")
             return
         }
         AudioSession.holdBackground()
         guard let session else {
-            hearingState = "attend les lunettes"
+            hearingState = "waiting for the glasses"
             if now > reopenAfter, registration == .registered, selector?.activeDevice != nil { startCamera() }
             return
         }
@@ -270,19 +270,19 @@ final class Glasses: ObservableObject {
     private func attachSpeech(to session: DeviceSession) {
         do {
             guard let speech = try session.addSpeech() else {
-                hearingState = "indisponible sur ces lunettes"
+                hearingState = "not available on these glasses"
                 return
             }
             self.speech = speech
             lastWordsAt = Date()
             speech.statePublisher.listen { [weak self] state in
-                Task { @MainActor in self?.hearingState = state == .started ? "active" : state.description }
+                Task { @MainActor in self?.hearingState = state == .started ? "listening" : state.description }
             }.store(in: speechTokens)
             speech.localePublisher.listen { [weak self] locale in
                 Task { @MainActor in self?.hearingLanguage = locale }
             }.store(in: speechTokens)
             speech.errorPublisher.listen { [weak self] error in
-                Task { @MainActor in self?.lastError = "Écoute : \(error.description)" }
+                Task { @MainActor in self?.lastError = "Listening: \(error.description)" }
             }.store(in: speechTokens)
             speech.transcriptionPublisher.listen { [weak self] result in
                 Task { @MainActor in self?.transcribed(result) }
@@ -308,7 +308,7 @@ final class Glasses: ObservableObject {
         speech.stop()
         try? session?.removeSpeech()
         self.speech = nil
-        hearingState = "redémarrage…"
+        hearingState = "restarting…"
     }
 
     /// Camera on for one photo, then off: its light and battery use should not last all day.
@@ -336,9 +336,9 @@ final class Glasses: ObservableObject {
         latestFrame = nil
         preview = nil
         isStreaming = false
-        streamState = "arrêtée"
+        streamState = "stopped"
         photoState = .stopped
-        stillState = "arrêtée"
+        stillState = "stopped"
     }
 
     // MARK: Camera stream
@@ -353,7 +353,7 @@ final class Glasses: ObservableObject {
             guard let self, !Task.isCancelled else { return }
             self.startTask = nil
             guard selector.activeDevice != nil else {
-                self.lastError = "Lunettes pas prêtes : \(self.deviceDetails)"
+                self.lastError = "Glasses not ready: \(self.deviceDetails)"
                 return
             }
             self.startSession(with: selector)
@@ -364,8 +364,8 @@ final class Glasses: ObservableObject {
     private var deviceDetails: String {
         let wearables = Wearables.shared
         let details = wearables.devices.compactMap { wearables.deviceForIdentifier($0) }
-            .map { "\($0.nameOrId()), lien \($0.linkState), version \($0.compatibility())" }
-        return details.isEmpty ? "aucune paire connue" : details.joined(separator: " ; ")
+            .map { "\($0.nameOrId()), link \($0.linkState), version \($0.compatibility())" }
+        return details.isEmpty ? "no known glasses" : details.joined(separator: "; ")
     }
 
     private func startSession(with selector: AutoDeviceSelector) {
@@ -403,7 +403,7 @@ final class Glasses: ObservableObject {
     func photoForQuestion() async -> Data? {
         if hearingTask != nil {
             let photo = await handsFreePhoto()
-            lastPhotoRoute = photo == nil ? "aucune (la caméra n'a pas répondu)" : "photo mains libres"
+            lastPhotoRoute = photo == nil ? "none (the camera did not respond)" : "hands-free photo"
             return photo
         }
         if camera == nil, registration == .registered {
@@ -414,11 +414,11 @@ final class Glasses: ObservableObject {
             }
         }
         if let jpeg = snapshotJPEG() {
-            lastPhotoRoute = "vidéo des lunettes"
+            lastPhotoRoute = "glasses video"
             return jpeg
         }
         let still = await captureStill()
-        lastPhotoRoute = still == nil ? "aucune (vidéo et photo seule ont échoué)" : "photo seule des lunettes"
+        lastPhotoRoute = still == nil ? "none (video and still photo both failed)" : "glasses still photo"
         return still
     }
 
@@ -454,7 +454,7 @@ final class Glasses: ObservableObject {
                 ? StreamConfiguration(videoCodec: .raw, resolution: .high, frameRate: 15)
                 : StreamConfiguration(videoCodec: .hvc1, resolution: .medium, frameRate: 7)
             guard let cam = try s.addCamera(config: config) else {
-                lastError = "La session des lunettes n'est pas prête pour la caméra."
+                lastError = "The glasses session is not ready for the camera."
                 return
             }
             camera = cam
@@ -481,7 +481,7 @@ final class Glasses: ObservableObject {
             }.store(in: cameraTokens)
             photo.errorPublisher.listen { [weak self] error in
                 Task { @MainActor in
-                    self?.lastError = "Photo des lunettes : \(error.description)"
+                    self?.lastError = "Glasses photo: \(error.description)"
                     self?.finishStill(nil)
                 }
             }.store(in: cameraTokens)
@@ -497,7 +497,7 @@ final class Glasses: ObservableObject {
             // No Wi-Fi link to the glasses: free the camera for standalone photos.
             wifiVideoUnavailable = true
             camera?.stream.stop()
-            lastError = "Vidéo des lunettes indisponible (leur Wi-Fi). Les photos passeront par la photo seule, si elle marche."
+            lastError = "Glasses video unavailable (their Wi-Fi). Photos will use still capture instead, if it works."
         } else {
             lastError = error.description
         }
@@ -506,11 +506,11 @@ final class Glasses: ObservableObject {
     private func photoChanged(_ state: PhotoState) {
         photoState = state
         switch state {
-        case .stopped: stillState = "arrêtée"
-        case .starting: stillState = "démarrage…"
-        case .started: stillState = "prête"
-        case .stopping: stillState = "arrêt…"
-        @unknown default: stillState = "inconnue"
+        case .stopped: stillState = "stopped"
+        case .starting: stillState = "starting…"
+        case .started: stillState = "ready"
+        case .stopping: stillState = "stopping…"
+        @unknown default: stillState = "unknown"
         }
     }
 
@@ -525,7 +525,7 @@ final class Glasses: ObservableObject {
                 try? await Task.sleep(nanoseconds: 200_000_000)
             }
             guard photoState == .started else {
-                lastError = "La photo seule des lunettes n'a pas démarré (état : \(stillState))."
+                lastError = "Still capture on the glasses did not start (state: \(stillState))."
                 return nil
             }
         }
@@ -552,12 +552,12 @@ final class Glasses: ObservableObject {
     private func streamChanged(_ state: StreamState) {
         isStreaming = state == .streaming
         switch state {
-        case .stopping: streamState = "arrêt…"
-        case .stopped: streamState = "arrêtée"
-        case .waitingForDevice: streamState = "attend les lunettes"
-        case .starting: streamState = "démarrage…"
-        case .streaming: streamState = "en direct"
-        case .paused: streamState = "en pause"
+        case .stopping: streamState = "stopping…"
+        case .stopped: streamState = "stopped"
+        case .waitingForDevice: streamState = "waiting for the glasses"
+        case .starting: streamState = "starting…"
+        case .streaming: streamState = "live"
+        case .paused: streamState = "paused"
         }
     }
 
@@ -578,6 +578,6 @@ final class Glasses: ObservableObject {
         tokens.clear()
         tokens = ListenerTokenBag()
         session = nil
-        sessionState = "arrêtée"
+        sessionState = "stopped"
     }
 }

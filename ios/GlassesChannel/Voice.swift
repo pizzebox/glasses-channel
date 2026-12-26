@@ -138,9 +138,9 @@ enum ListenError: LocalizedError {
     case notAllowed, unavailable, noMicrophone
     var errorDescription: String? {
         switch self {
-        case .notAllowed: return "Micro ou reconnaissance vocale refusés dans Réglages."
-        case .unavailable: return "La reconnaissance vocale n'est pas disponible pour cette langue."
-        case .noMicrophone: return "Aucun micro disponible."
+        case .notAllowed: return "Microphone or speech recognition access is denied in Settings."
+        case .unavailable: return "Speech recognition is not available for this language."
+        case .noMicrophone: return "No microphone available."
         }
     }
 }
@@ -272,8 +272,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
 
     static func qualityLabel(_ voice: AVSpeechSynthesisVoice) -> String {
         if voice.quality == .premium { return "premium" }
-        if voice.quality == .enhanced { return "améliorée" }
-        return "de base"
+        if voice.quality == .enhanced { return "enhanced" }
+        return "basic"
     }
 
     func stop() {
