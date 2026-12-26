@@ -18,7 +18,10 @@ final class Assistant: ObservableObject {
     }
 
     @Published private(set) var phase: Phase = .idle {
-        didSet { if phase != oldValue { audioFollowsPhase() } }
+        didSet {
+            phaseSetAt = Date()
+            if phase != oldValue { audioFollowsPhase() }
+        }
     }
     @Published private(set) var partial = ""
     @Published private(set) var lines: [Line] = []
@@ -45,6 +48,12 @@ final class Assistant: ObservableObject {
     private var turnTimeout: Task<Void, Never>?
     /// When the current sentence was chimed for, so it chimes once.
     private var wakeChimedAt = Date.distantPast
+    private var phaseSetAt = Date()
+    private var timesUnstuck = 0
+    /// A question whose end the glasses have not announced yet.
+    private var unfinished = ""
+    private var unfinishedTimer: Task<Void, Never>?
+    private var takenAsFinished: (text: String, at: Date)?
     /// Questions asked through Siri, waiting for their reply (Siri says it, not the app).
     private var siriWaiters: [String: CheckedContinuation<String?, Never>] = [:]
     private var photoWaiter: CheckedContinuation<Data?, Never>?
@@ -87,7 +96,7 @@ final class Assistant: ObservableObject {
 
         channel.onMessage = { [weak self] message in self?.handle(message) }
         listener.onPartial = { [weak self] text in self?.partial = text }
-        glasses.onHeard = { [weak self] text, finished in self?.heardByGlasses(text, finished: finished) }
+        glasses.onHeard = { [weak self] text, finished in self?.transcribed(text, finished: finished) }
         glasses.onStandby = { [weak self] in
             AudioSession.chime(440)
             self?.audioFollowsPhase()
@@ -119,7 +128,48 @@ final class Assistant: ObservableObject {
         }
     }
 
+    /// Shown in the diagnostics.
+    var phaseDescription: String { timesUnstuck == 0 ? "\(phase)" : "\(phase) (recovered \(timesUnstuck)x)" }
+
+    /// The glasses do not always say that a sentence is finished: after a silence, assume it is.
+    private func transcribed(_ text: String, finished: Bool) {
+        if finished {
+            unfinishedTimer?.cancel()
+            unfinished = ""
+            if let taken = takenAsFinished, taken.text == text, Date().timeIntervalSince(taken.at) < 10 { return }
+        } else if text != unfinished {
+            unfinishedTimer?.cancel()
+            unfinished = text
+            if WakeWord.isCalled(in: text) {
+                unfinishedTimer = Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    guard let self, !Task.isCancelled else { return }
+                    self.unfinished = ""
+                    self.takenAsFinished = (text, Date())
+                    self.heardByGlasses(text, finished: true)
+                }
+            }
+        }
+        heardByGlasses(text, finished: finished)
+    }
+
+    /// A lost callback must not leave the app deaf: leave a phase that has lasted too long.
+    private func leaveStuckPhase() {
+        let age = Date().timeIntervalSince(phaseSetAt)
+        switch phase {
+        case .speaking where (!speaker.isSpeaking && age > 5) || age > Double(lastSaid.count) / 8 + 10:
+            speaker.stop()
+        case .sending where age > 40:
+            break
+        default:
+            return
+        }
+        timesUnstuck += 1
+        phase = .idle
+    }
+
     private func heardByGlasses(_ text: String, finished: Bool) {
+        leaveStuckPhase()
         // The glasses' microphone also hears their own speakers.
         if phase == .speaking { return }
         if Date().timeIntervalSince(lastSpokeAt) < 4, WakeWord.isEcho(text, of: lastSaid) { return }

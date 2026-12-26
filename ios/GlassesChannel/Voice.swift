@@ -236,6 +236,7 @@ final class SpeechListener {
 final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
     private var whenDone: (() -> Void)?
+    private var current: ObjectIdentifier?
 
     var isSpeaking: Bool { synthesizer.isSpeaking }
 
@@ -249,6 +250,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         let utterance = AVSpeechUtterance(string: Self.spoken(text))
         utterance.voice = Self.voice(id: voiceID, language: language)
         self.whenDone = whenDone
+        current = ObjectIdentifier(utterance)
         synthesizer.speak(utterance)
     }
 
@@ -278,16 +280,28 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
 
     func stop() {
         whenDone = nil
+        current = nil
         synthesizer.stopSpeaking(at: .immediate)
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in
-            guard !self.synthesizer.isSpeaking else { return }
-            let done = self.whenDone
-            self.whenDone = nil
-            done?()
-        }
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in self.ended(id) }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in self.ended(id) }
+    }
+
+    /// Matched by utterance: `isSpeaking` can still be true here, and waiting for it to turn
+    /// false would lose the only callback.
+    private func ended(_ id: ObjectIdentifier) {
+        guard id == current else { return }
+        current = nil
+        let done = whenDone
+        whenDone = nil
+        done?()
     }
 
     /// Claude is told to answer in plain sentences; strip any markdown that slips through.

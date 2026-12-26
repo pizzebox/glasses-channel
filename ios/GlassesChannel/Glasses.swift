@@ -297,7 +297,7 @@ final class Glasses: ObservableObject {
         let text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return } // sent about three times a second in silence
         lastWordsAt = Date()
-        lastHeard = text
+        lastHeard = result.isFinal ? text : text + " …"
         onHeard?(text, result.isFinal)
     }
 

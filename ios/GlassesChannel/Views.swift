@@ -296,6 +296,7 @@ struct SettingsView: View {
                     LabeledContent("Keep-alive sound", value: AudioSession.needsSilence ? "yes" : "no")
                     LabeledContent("Glasses language", value: glasses.hearingLanguage)
                     LabeledContent("Heard", value: glasses.lastHeard)
+                    LabeledContent("App", value: assistant.phaseDescription)
                     LabeledContent("Video", value: glasses.streamState)
                     LabeledContent("Glasses Wi-Fi", value: glasses.wifiVideoUnavailable ? "unavailable" : "no problem seen")
                     LabeledContent("Still photo", value: glasses.stillState)
