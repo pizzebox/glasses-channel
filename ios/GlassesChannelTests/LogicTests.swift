@@ -28,6 +28,15 @@ final class LogicTests: XCTestCase {
         XCTAssertNil(Assistant.yesOrNo("I know")) // a word containing "no" is not "no"
     }
 
+    func testChimesAsSoonAsClaudeIsCalled() {
+        for text in ["Claude", "Hey Claude", "Claude, what time", "It is late. Claude"] {
+            XCTAssertTrue(WakeWord.isCalled(in: text), text)
+        }
+        for text in ["my friend Claude", "it is in the cloud", "what time is it", ""] {
+            XCTAssertFalse(WakeWord.isCalled(in: text), text)
+        }
+    }
+
     func testEnglishPhotoWords() {
         for text in ["Look, what is this?", "describe the room", "what's in front of me?", "what am I looking at?", "what color is it?",
                      "identify that plant", "what kind of bird is that?", "what are these?", "What are those?"] {

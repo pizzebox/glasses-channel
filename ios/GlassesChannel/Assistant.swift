@@ -43,6 +43,8 @@ final class Assistant: ObservableObject {
     private var lastSaid = ""
     private var lastSpokeAt = Date.distantPast
     private var turnTimeout: Task<Void, Never>?
+    /// When the current sentence was chimed for, so it chimes once.
+    private var wakeChimedAt = Date.distantPast
     /// Questions asked through Siri, waiting for their reply (Siri says it, not the app).
     private var siriWaiters: [String: CheckedContinuation<String?, Never>] = [:]
     private var photoWaiter: CheckedContinuation<Data?, Never>?
@@ -130,8 +132,19 @@ final class Assistant: ObservableObject {
             }
             let words = WakeWord.question(in: text) ?? text
             if words.isEmpty { waitForTurn() } else { heard(words) }
-        } else if finished, phase == .idle || phase == .waiting, let question = WakeWord.question(in: text) {
-            if question.isEmpty { startListening() } else { heard(question) }
+        } else if phase == .idle || phase == .waiting {
+            let chimed = Date().timeIntervalSince(wakeChimedAt) < 15
+            guard finished else {
+                if !chimed, WakeWord.isCalled(in: text) {
+                    wakeChimedAt = Date()
+                    AudioSession.chime()
+                    audioFollowsPhase() // lets go of the audio again if no question follows
+                }
+                return
+            }
+            wakeChimedAt = .distantPast
+            guard let question = WakeWord.question(in: text) else { return }
+            if question.isEmpty { startListening(chime: !chimed) } else { heard(question) }
         }
     }
 
@@ -207,11 +220,11 @@ final class Assistant: ObservableObject {
         }
     }
 
-    private func startListening() {
+    private func startListening(chime: Bool = true) {
         if settings.handsFree, glasses.isHearing {
             partial = ""
             phase = .listening
-            AudioSession.chime()
+            if chime { AudioSession.chime() }
             waitForTurn()
             return
         }

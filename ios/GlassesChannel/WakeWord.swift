@@ -16,8 +16,8 @@ enum WakeWord {
             guard names.contains(name) else { continue }
             var before = words[..<i]
             let after = clean(words[(i + 1)...])
-            let greeted = before.last.map { greetings.contains(plain($0)) } ?? false
-            let startsPhrase = before.isEmpty || greeted || ".?!,".contains(before.last?.last ?? " ")
+            let greeted = isGreeted(before)
+            let startsPhrase = startsPhrase(before)
             // "... dans le cloud" ends many sentences that are not for Claude.
             guard startsPhrase || (after.isEmpty && name != "cloud") else { continue }
             if !after.isEmpty { return after }
@@ -25,6 +25,21 @@ enum WakeWord {
             return clean(before)
         }
         return nil
+    }
+
+    /// Whether an unfinished sentence already calls Claude, to chime at once. Stricter than
+    /// `question`: "my friend Claude" may still go on, so the name must start a phrase.
+    static func isCalled(in partial: String) -> Bool {
+        let words = partial.split(whereSeparator: \.isWhitespace).map(String.init)
+        return words.indices.contains { names.contains(plain(words[$0])) && startsPhrase(words[..<$0]) }
+    }
+
+    private static func isGreeted(_ before: ArraySlice<String>) -> Bool {
+        before.last.map { greetings.contains(plain($0)) } ?? false
+    }
+
+    private static func startsPhrase(_ before: ArraySlice<String>) -> Bool {
+        before.isEmpty || isGreeted(before) || ".?!,".contains(before.last?.last ?? " ")
     }
 
     /// Whether the question is about what the user sees. Starting the camera takes seconds,

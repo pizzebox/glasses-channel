@@ -94,8 +94,8 @@ enum AudioSession {
     static func chime(_ hertz: Double = 880) {
         try? startPlayback()
         // The glasses cut the first instant of a sound while their link wakes up.
-        chimePlayer = try? AVAudioPlayer(data: tone(hertz, seconds: 0.15, after: 0.4))
-        chimePlayer?.volume = 0.5
+        chimePlayer = try? AVAudioPlayer(data: tone(hertz, seconds: 0.25, after: 0.6))
+        chimePlayer?.volume = 1
         chimePlayer?.play()
     }
 
